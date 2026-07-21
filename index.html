@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ayush Mahariya — Software Engineer</title>
+<meta name="description" content="Ayush Mahariya — Software Engineer @ EmulateAI. IIT Kharagpur. Backend, frontend, LiteLLM, Docker. Interactive terminal portfolio." />
+<style>
+  :root{
+    --bg:#080b10;
+    --bg2:#0c1017;
+    --panel:#0a0e14;
+    --border:#1b2431;
+    --text:#c9d4e3;
+    --dim:#5f6f85;
+    --green:#4ade80;
+    --green-soft:#22c55e;
+    --cyan:#38bdf8;
+    --amber:#fbbf24;
+    --magenta:#c084fc;
+    --red:#f87171;
+    --white:#eef4ff;
+    --glow: 0 0 8px rgba(74,222,128,.35);
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 700px at 80% -10%, rgba(56,189,248,.08), transparent 60%),
+      radial-gradient(900px 600px at 0% 110%, rgba(192,132,252,.07), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+    padding:18px;
+  }
+  /* subtle scanlines / crt */
+  body::after{
+    content:"";
+    position:fixed;inset:0;pointer-events:none;z-index:9999;
+    background:repeating-linear-gradient(to bottom, rgba(255,255,255,.012) 0 1px, transparent 1px 3px);
+    mix-blend-mode:overlay;opacity:.5;
+  }
+
+  .window{
+    width:100%;
+    max-width:960px;
+    margin:0 auto;
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    background:linear-gradient(180deg, var(--bg2), var(--panel));
+    border:1px solid var(--border);
+    border-radius:12px;
+    overflow:hidden;
+    box-shadow:0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.02) inset;
+    min-height:0;
+  }
+  .titlebar{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 14px;
+    background:rgba(255,255,255,.02);
+    border-bottom:1px solid var(--border);
+    flex:0 0 auto;
+    user-select:none;
+  }
+  .dots{display:flex;gap:7px;}
+  .dot{width:12px;height:12px;border-radius:50%;}
+  .dot.r{background:#ff5f57;}
+  .dot.y{background:#febc2e;}
+  .dot.g{background:#28c840;}
+  .titlebar .path{color:var(--dim);font-size:12.5px;flex:1;text-align:center;}
+  .titlebar .status{color:var(--green);font-size:11.5px;display:flex;align-items:center;gap:6px;}
+  .titlebar .status .live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:var(--glow);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  #terminal{
+    flex:1 1 auto;
+    overflow-y:auto;
+    padding:18px 20px 8px;
+    scroll-behavior:smooth;
+    min-height:0;
+  }
+  #terminal::-webkit-scrollbar{width:10px;}
+  #terminal::-webkit-scrollbar-thumb{background:#1c2634;border-radius:20px;border:2px solid transparent;background-clip:padding-box;}
+  #terminal::-webkit-scrollbar-thumb:hover{background:#2a394d;background-clip:padding-box;}
+
+  .line{white-space:pre-wrap;word-break:break-word;}
+  .block{margin:2px 0 14px;animation:fade .28s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:none;}}
+
+  .c-green{color:var(--green);}
+  .c-cyan{color:var(--cyan);}
+  .c-amber{color:var(--amber);}
+  .c-magenta{color:var(--magenta);}
+  .c-red{color:var(--red);}
+  .c-dim{color:var(--dim);}
+  .c-white{color:var(--white);font-weight:600;}
+  .bold{font-weight:700;}
+  .glow{text-shadow:var(--glow);}
+
+  .banner{color:var(--green);text-shadow:var(--glow);font-size:clamp(6px,1.9vw,12px);line-height:1.05;display:block;overflow-x:auto;}
+
+  .prompt-user{color:var(--green);}
+  .prompt-at{color:var(--dim);}
+  .prompt-host{color:var(--cyan);}
+  .prompt-path{color:var(--magenta);}
+  .prompt-sym{color:var(--white);}
+
+  a{color:var(--cyan);text-decoration:none;border-bottom:1px dotted rgba(56,189,248,.4);}
+  a:hover{color:var(--green);border-bottom-color:var(--green);}
+
+  .cmd-echo{color:var(--text);}
+  .cmd-echo .cmd{color:var(--white);font-weight:600;}
+
+  /* section rendering */
+  .sec-title{color:var(--green);font-weight:700;letter-spacing:.5px;text-shadow:var(--glow);}
+  .rule{color:var(--border);}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:2px 14px;}
+  .kv .k{color:var(--dim);}
+  .kv .v{color:var(--text);}
+  .li{padding-left:2px;}
+  .li .b{color:var(--green);}
+  .tag{display:inline-block;padding:1px 8px;margin:2px 4px 2px 0;border:1px solid var(--border);border-radius:20px;color:var(--cyan);font-size:12px;background:rgba(56,189,248,.05);}
+  .tag.g{color:var(--green);border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.05);}
+  .tag.a{color:var(--amber);border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.05);}
+
+  .card{border-left:2px solid var(--border);padding:2px 0 2px 14px;margin:10px 0;}
+  .card .role{color:var(--white);font-weight:600;}
+  .card .org{color:var(--cyan);}
+  .card .when{color:var(--dim);float:right;font-size:12.5px;}
+  .card .ov{color:var(--dim);font-style:italic;margin:2px 0 6px;}
+  .card ul{margin:4px 0 0;padding-left:16px;}
+  .card li{margin:2px 0;}
+  .card li::marker{color:var(--green);}
+
+  .neofetch{display:grid;grid-template-columns:auto 1fr;gap:0 24px;align-items:start;}
+  .neofetch .logo{color:var(--green);text-shadow:var(--glow);white-space:pre;font-size:12px;line-height:1.1;}
+  .neofetch .info .k{color:var(--green);font-weight:600;}
+  .swatches{margin-top:6px;letter-spacing:2px;}
+
+  /* input line */
+  .input-wrap{
+    flex:0 0 auto;
+    display:flex;align-items:center;gap:8px;
+    padding:12px 20px 14px;
+    border-top:1px solid var(--border);
+    background:rgba(255,255,255,.015);
+  }
+  .input-wrap .ps1{white-space:nowrap;}
+  #cmdline{
+    flex:1;background:transparent;border:none;outline:none;
+    color:var(--white);font-family:var(--mono);font-size:14px;
+    caret-color:var(--green);
+  }
+  .cursor{display:inline-block;width:8px;height:16px;background:var(--green);box-shadow:var(--glow);animation:blink 1.05s steps(1) infinite;vertical-align:-3px;}
+  @keyframes blink{50%{opacity:0;}}
+
+  .chips{
+    flex:0 0 auto;
+    display:flex;flex-wrap:wrap;gap:7px;
+    padding:10px 20px 14px;
+    border-top:1px solid var(--border);
+    background:rgba(0,0,0,.2);
+  }
+  .chip{
+    font-family:var(--mono);font-size:12px;cursor:pointer;
+    padding:5px 12px;border-radius:7px;
+    border:1px solid var(--border);background:rgba(255,255,255,.02);
+    color:var(--dim);transition:.15s;
+  }
+  .chip:hover{color:var(--green);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.06);transform:translateY(-1px);}
+  .chip .k{color:var(--green);}
+
+  .hint{color:var(--dim);font-size:12px;}
+  .typed::after{content:"▋";color:var(--green);animation:blink 1s steps(1) infinite;margin-left:1px;}
+
+  @media (max-width:640px){
+    body{padding:8px;font-size:13px;}
+    .window{border-radius:10px;}
+    .kv{grid-template-columns:1fr;gap:0;}
+    .kv .k{margin-top:6px;}
+    .card .when{float:none;display:block;}
+    .neofetch{grid-template-columns:1fr;}
+    .neofetch .logo{display:none;}
+  }
+</style>
+</head>
+<body>
+  <main class="window" role="application" aria-label="Ayush Mahariya interactive terminal portfolio">
+    <div class="titlebar">
+      <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+      <div class="path">ayush@emulateai: ~/portfolio</div>
+      <div class="status"><span class="live"></span>agent online</div>
+    </div>
+
+    <div id="terminal" tabindex="0"></div>
+
+    <div class="chips" id="chips" aria-label="quick commands"></div>
+
+    <div class="input-wrap">
+      <span class="ps1 line" id="ps1"></span>
+      <input id="cmdline" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="command input" />
+    </div>
+  </main>
+
+<script>
+(function(){
+  "use strict";
+  const term  = document.getElementById('terminal');
+  const input = document.getElementById('cmdline');
+  const ps1El = document.getElementById('ps1');
+  const chipsEl = document.getElementById('chips');
+
+  const PROMPT =
+    '<span class="prompt-user">ayush</span>' +
+    '<span class="prompt-at">@</span>' +
+    '<span class="prompt-host">emulateai</span>' +
+    '<span class="prompt-at">:</span>' +
+    '<span class="prompt-path">~</span>' +
+    '<span class="prompt-sym">$</span> ';
+  ps1El.innerHTML = PROMPT;
+
+  /* ---------- data ---------- */
+  const BANNER =
+`  █████╗ ██╗   ██╗██╗   ██╗███████╗██╗  ██╗
+ ██╔══██╗╚██╗ ██╔╝██║   ██║██╔════╝██║  ██║
+ ███████║ ╚████╔╝ ██║   ██║███████╗███████║
+ ██╔══██║  ╚██╔╝  ██║   ██║╚════██║██╔══██║
+ ██║  ██║   ██║   ╚██████╔╝███████║██║  ██║
+ ╚═╝  ╚═╝   ╚═╝    ╚═════╝ ╚══════╝╚═╝  ╚═╝`;
+
+  const LINKS = {
+    email:   'ayushmahariya123@gmail.com',
+    phone:   '+91-9057341606',
+    github:  'https://github.com/Ayush-Mahariya',
+    linkedin:'https://www.linkedin.com/in/ayush-mahariya-9402bb208',
+    codechef:'https://www.codechef.com/users/deadpool_41'
+  };
+
+  const HR = '<span class="rule">────────────────────────────────────────────────────────────</span>';
+  const title = t => '<span class="sec-title">'+t+'</span>\n'+HR;
+
+  /* ---------- commands ---------- */
+  const commands = {};
+
+  commands.help = () =>
+    title('AVAILABLE COMMANDS') + '\n' +
+    '<div class="kv">' +
+    kv('about','who I am — the short version') +
+    kv('whoami','system-style profile card (neofetch)') +
+    kv('experience','work history &amp; internships') +
+    kv('projects','things I have built') +
+    kv('skills','languages, frameworks &amp; tools') +
+    kv('education','degrees &amp; academics') +
+    kv('achievements','awards, ratings &amp; recognitions') +
+    kv('activities','extracurriculars &amp; community') +
+    kv('coursework','relevant courses') +
+    kv('contact','how to reach me') +
+    kv('ask <span class="c-dim">"..."</span>','ask the agent a question about me') +
+    kv('resume','print the full resume') +
+    kv('clear','wipe the screen') +
+    '</div>\n' +
+    '<span class="hint">tip: click a chip below, or type a command and hit Enter. ↑/↓ for history, Tab to autocomplete.</span>';
+
+  commands.about = () =>
+    title('~/about') + '\n' +
+    '<span class="c-white glow">Ayush Mahariya</span> — Software Engineer @ <span class="c-cyan">EmulateAI</span>\n\n' +
+    'Dual-degree (M.Tech) graduate from <span class="c-cyan">IIT Kharagpur</span> with a micro-specialization\n' +
+    'in <span class="c-green">Artificial Intelligence &amp; Applications</span>. I build across the stack — backend\n' +
+    'services, clean frontends, and the LLM plumbing in between (LiteLLM, Docker).\n\n' +
+    'I like turning gnarly problems into shipped software: an NPM DSA library, an\n' +
+    'AI coding assistant for VS Code, and a free PDF toolkit — all self-initiated.\n' +
+    'Competitive programmer at heart (CodeChef <span class="c-amber">1760</span>, <span class="c-amber">600+</span> LeetCode solves).\n\n' +
+    '<span class="c-dim">type</span> <span class="c-green">experience</span> <span class="c-dim">·</span> <span class="c-green">projects</span> <span class="c-dim">·</span> <span class="c-green">skills</span> <span class="c-dim">to dig deeper.</span>';
+
+  commands.experience = () =>
+    title('~/experience') + '\n' +
+    card('Software Engineer — Level 1','EmulateAI','Oct 2025 — Present',
+      'Full-stack engineering across backend, frontend, and LLM infrastructure.',
+      ['Build and maintain <b>backend</b> services and <b>frontend</b> interfaces powering the product.',
+       'Work on <b>LiteLLM</b> to route, manage and standardize access across multiple LLM providers.',
+       'Containerize and ship services with <b>Docker</b> for consistent, reproducible deployments.']) +
+    card('Software Development Intern','Datsol Solutions','May 2024 — Jul 2024',
+      'Built a ReactJS web app streamlining doctor–patient interactions with secure OAuth.',
+      ['Built a responsive app with <b>ReactJS</b>, <b>Tailwind CSS</b> and <b>MongoDB</b> for doctor–patient workflows.',
+       'Shipped doctor profiles, patient login and dynamic search within a 2-member team.',
+       'Integrated <b>OAuth</b> + <b>Passport.js</b> for robust, secure authentication.',
+       'Adopted <b>Next.js</b> for faster load times and an optimized user experience.']) +
+    card('Backend Development Intern','Avioliitto Enterprises','Apr 2023 — Jun 2023',
+      'Built a secure e-commerce backend improving checkout UX.',
+      ['Integrated the <b>Razorpay</b> gateway for secure, seamless payment transactions.',
+       'Designed a <b>MongoDB</b> schema for wishlists &amp; carts with strong data integrity.',
+       'Built <b>Node.js</b> + <b>Express.js</b> APIs for payments, wishlist and cart management.',
+       'Partnered with frontend to integrate services and boost performance.']);
+
+  commands.projects = () =>
+    title('~/projects') + '\n' +
+    card('Algo++ — <span class="c-dim">algostructure-js</span>','NPM Package · Self Project','Feb 2024 — Mar 2024',
+      'An NPM package of 60+ algorithms &amp; data structures for JavaScript.',
+      ['Authored <b>60+</b> essential data structures &amp; algorithms, filling a real gap in JS libraries.',
+       'Implemented <b>A*</b>, <b>Huffman compression</b>, <b>Kruskal</b>, <b>introsort</b> and 40+ more algorithms.',
+       'Built core structures — <b>graph</b>, <b>tree</b>, <b>stack</b>, <b>heap</b> — with clean, accessible methods.',
+       'Published on <b>NPM</b> with <b>100+</b> downloads.']) +
+    card('CodeWithAI','VS Code Extension · Self Project','Aug 2024',
+      'A VS Code extension bringing OpenAI-powered assistance into the editor.',
+      ['Used the <b>OpenAI</b> model to deliver AI assistance for code creation, optimization &amp; explanation.',
+       'Leveraged the <b>VS Code APIs</b> for a native in-editor experience.',
+       'Tuned a <b>1000</b>-token response budget with adjustable creativity.',
+       'Released on the VS Code Marketplace via <b>Azure DevOps</b> for streamlined versioning.']) +
+    card('PDFmanipulator','Web App · Self Project','Apr 2023 — Aug 2023',
+      'A free, no-quality-loss web app for everyday PDF editing.',
+      ['Built <b>5</b> core PDF utilities: split, merge, reorder, watermark &amp; rotate.',
+       'Used <b>pdf-lib</b> to read/modify PDFs via raw binary array buffers.',
+       'Built an interactive <b>React</b> UI for fast, intuitive editing.',
+       'Delivered premium-grade features free, with zero quality loss.']);
+
+  commands.skills = () =>
+    title('~/skills') + '\n' +
+    '<span class="c-green bold">Languages</span>\n' +
+    tags(['C','C++','Python','JavaScript','TypeScript','SQL','HTML','CSS','OOP'],'g') + '\n\n' +
+    '<span class="c-cyan bold">Libraries &amp; Frameworks</span>\n' +
+    tags(['React.js','Node.js','Express.js','Next.js','MongoDB','Tailwind','Bootstrap','LiteLLM']) + '\n\n' +
+    '<span class="c-amber bold">Tools &amp; Platforms</span>\n' +
+    tags(['Docker','Git','VS Code','Postman','MongoDB Compass','Anaconda','MATLAB','Azure DevOps'],'a');
+
+  commands.education = () =>
+    title('~/education') + '\n' +
+    card('M.Tech (Dual Degree, 5Y) — Aerospace Engineering','Indian Institute of Technology Kharagpur','2020 — 2025',
+      'CGPA 7.56 · Micro-specialization in Artificial Intelligence &amp; Applications.',[]) +
+    card('Senior Secondary (Class XII) — RBSE','Navjeevan Academy Sr. Sec. School','2020',
+      'Scored 84.60%.',[]) +
+    card('Secondary (Class X) — CBSE','Swami Keshwanand Convent School','2018',
+      'Scored 76.20%.',[]);
+
+  commands.coursework = () =>
+    title('~/coursework') + '\n' +
+    tags(['Programming &amp; Data Structures','Data Structures &amp; Algorithms','Object-Oriented Programming',
+          'Operating Systems','DBMS','Computer Networks','Advanced Backend Development',
+          'Machine Learning Foundations &amp; Applications','AI for Cyber-Physical Systems',
+          'Economics','Economics for Entrepreneurship']);
+
+  commands.achievements = () =>
+    title('~/achievements') + '\n' +
+    '<div class="li"><span class="b">▹</span> Ranked in the <b>top 2%</b> among <b>10 lakh</b> students in <span class="c-cyan">JEE Main 2020</span>.</div>\n' +
+    '<div class="li"><span class="b">▹</span> Ranked in the <b>top 5%</b> among <b>250K</b> eligible students in <span class="c-cyan">JEE Advanced 2020</span>.</div>\n' +
+    '<div class="li"><span class="b">▹</span> Peak CodeChef rating <b>1760</b> <span class="c-dim">(@deadpool_41)</span> — global rank <b>116</b> of <b>20,000+</b>.</div>\n' +
+    '<div class="li"><span class="b">▹</span> Solved <b>600+</b> problems on LeetCode across all difficulty levels.</div>\n' +
+    '<div class="li"><span class="b">▹</span> Maintained a <b>105-day</b> streak on GeeksforGeeks.</div>';
+
+  commands.activities = () =>
+    title('~/activities') + '\n' +
+    '<div class="li"><span class="b">▹</span> <span class="c-white">Secretary</span> — managed maintenance, issue resolution &amp; the Alumni Meet for the <b>830-member</b> Rajendra Prasad Hall.</div>\n' +
+    '<div class="li"><span class="b">▹</span> <span class="c-white">Illumination Team</span> — part of the <b>bronze-winning</b> Illumination team, RP Hall of Residence (2022).</div>\n' +
+    '<div class="li"><span class="b">▹</span> <span class="c-white">Competitive Programming</span> — <b>600+</b> LeetCode solves &amp; a <b>105-day</b> GeeksforGeeks streak.</div>';
+
+  commands.contact = () =>
+    title('~/contact') + '\n' +
+    '<div class="kv">' +
+    kv('email','<a href="mailto:'+LINKS.email+'">'+LINKS.email+'</a>') +
+    kv('phone','<span class="c-text">'+LINKS.phone+'</span>') +
+    kv('github','<a href="'+LINKS.github+'" target="_blank" rel="noopener">github.com/Ayush-Mahariya</a>') +
+    kv('linkedin','<a href="'+LINKS.linkedin+'" target="_blank" rel="noopener">linkedin.com/in/ayush-mahariya</a>') +
+    kv('codechef','<a href="'+LINKS.codechef+'" target="_blank" rel="noopener">codechef.com/users/deadpool_41</a>') +
+    '</div>\n' +
+    '<span class="hint">↳ open to interesting problems. drop a line anytime.</span>';
+
+  commands.whoami = () => {
+    const logo =
+`      .:://:.
+   .:/oooooo/:.
+  :oooooooooooo:
+ /oooo/'  '\\oooo\\
+ oooo|  ()  |oooo
+ \\oooo\\.  ./oooo/
+  :oooooooooooo:
+   ':/oooooo/:'
+      ':://:'`;
+    const info =
+      '<span class="k">ayush</span>@<span class="k">emulateai</span>\n' +
+      '<span class="rule">──────────────────</span>\n' +
+      row('Role','Software Engineer L1') +
+      row('Company','EmulateAI') +
+      row('Education','M.Tech · IIT Kharagpur') +
+      row('Specialization','AI &amp; Applications') +
+      row('Focus','Backend · Frontend · LLM infra') +
+      row('Stack','JS/TS · React · Node · LiteLLM · Docker') +
+      row('CodeChef','1760 (@deadpool_41)') +
+      row('LeetCode','600+ solved') +
+      row('Location','India') +
+      '<div class="swatches">' +
+        '<span style="color:#4ade80">███</span>' +
+        '<span style="color:#38bdf8">███</span>' +
+        '<span style="color:#fbbf24">███</span>' +
+        '<span style="color:#c084fc">███</span>' +
+        '<span style="color:#f87171">███</span>' +
+      '</div>';
+    return '<div class="neofetch"><div class="logo">'+logo+'</div>' +
+           '<div class="info">'+info+'</div></div>';
+  };
+
+  commands.resume = () =>
+    commands.about() + '\n\n' +
+    commands.experience() + '\n\n' +
+    commands.projects() + '\n\n' +
+    commands.skills() + '\n\n' +
+    commands.education() + '\n\n' +
+    commands.achievements() + '\n\n' +
+    commands.activities() + '\n\n' +
+    commands.contact();
+
+  /* ask — the "AI agent" flavor */
+  const KB = [
+    {k:['emulateai','company','job','work now','current','role'],
+     a:'I currently work as a <b>Software Engineer (Level 1) at EmulateAI</b> since <b>Oct 2025</b>, building backend &amp; frontend features and working on LLM infrastructure with <b>LiteLLM</b> and <b>Docker</b>.'},
+    {k:['ai','llm','litellm','model','agent'],
+     a:'On the AI side: I work with <b>LiteLLM</b> to standardize multi-provider LLM access at EmulateAI, and I built <b>CodeWithAI</b>, a VS Code extension powered by OpenAI. My degree includes a micro-specialization in <b>AI &amp; Applications</b>.'},
+    {k:['project','built','build','made'],
+     a:'My favorites: <b>Algo++</b> (60+ DSA NPM package, 100+ downloads), <b>CodeWithAI</b> (OpenAI VS Code extension), and <b>PDFmanipulator</b> (free React PDF toolkit). Type <span class="c-green">projects</span> for details.'},
+    {k:['skill','tech','stack','language','framework'],
+     a:'Core stack: <b>JavaScript/TypeScript</b>, <b>React/Next.js</b>, <b>Node/Express</b>, <b>MongoDB</b>, plus <b>LiteLLM</b> &amp; <b>Docker</b>. Strong in C/C++/Python too. Type <span class="c-green">skills</span> for the full list.'},
+    {k:['study','education','college','iit','degree','university'],
+     a:'I hold an <b>M.Tech dual degree from IIT Kharagpur</b> (Aerospace Engineering, 2020–2025, CGPA 7.56) with a micro-specialization in AI &amp; Applications.'},
+    {k:['competitive','codechef','leetcode','rating','rank','contest','dsa'],
+     a:'Competitive programming is a hobby: peak <b>CodeChef 1760</b> (@deadpool_41, global rank 116 of 20k+) and <b>600+</b> LeetCode problems solved.'},
+    {k:['contact','reach','hire','email','connect'],
+     a:'Reach me at <a href="mailto:'+LINKS.email+'">'+LINKS.email+'</a> or on <a href="'+LINKS.linkedin+'" target="_blank" rel="noopener">LinkedIn</a>. Type <span class="c-green">contact</span> for everything.'},
+    {k:['who','yourself','about','you'],
+     a:'I\'m <b>Ayush Mahariya</b> — a software engineer at EmulateAI and an IIT Kharagpur grad who likes shipping full-stack products and LLM tooling. Type <span class="c-green">about</span> for more.'}
+  ];
+  commands.ask = (args) => {
+    const q = (args||'').replace(/^["']|["']$/g,'').trim().toLowerCase();
+    if(!q) return '<span class="c-dim">usage:</span> ask "what do you do at EmulateAI?"';
+    let best=null,score=0;
+    for(const item of KB){
+      const s = item.k.reduce((n,key)=> n + (q.includes(key)?1:0), 0);
+      if(s>score){score=s;best=item;}
+    }
+    const ans = best && score>0 ? best.a :
+      'Good question — I don\'t have a scripted answer for that. Try asking about my <span class="c-green">work</span>, <span class="c-green">projects</span>, <span class="c-green">skills</span>, or type <span class="c-green">help</span>.';
+    return '<span class="c-magenta">agent</span> <span class="c-dim">is thinking…</span>\n\n' +
+           '<span class="c-cyan">↳</span> ' + ans;
+  };
+
+  /* easter eggs + unix-y aliases */
+  commands.clear = () => { term.innerHTML=''; return null; };
+  commands.banner = () => '<span class="banner">'+BANNER+'</span>';
+  commands.ls = () => 'about  experience  projects  skills  education  achievements  activities  contact  resume\n<span class="c-dim">use a name as a command to open it.</span>';
+  commands.sudo = () => '<span class="c-red">[sudo]</span> nice try — this agent trusts no one. 🔒';
+  commands.echo = (a) => a ? escapeHtml(a) : '';
+  commands.date = () => new Date().toString();
+  commands.pwd  = () => '/home/ayush/portfolio';
+  commands.exit = () => '<span class="c-dim">there is no escape. this is a portfolio. type</span> <span class="c-green">help</span><span class="c-dim">.</span>';
+
+  const ALIAS = { cv:'resume', work:'experience', jobs:'experience', proj:'projects',
+                  edu:'education', school:'education', me:'about', info:'whoami',
+                  '?':'help', 'man':'help', 'cls':'clear', social:'contact', socials:'contact' };
+
+  /* ---------- helpers ---------- */
+  function kv(k,v){ return '<div class="k">'+k+'</div><div class="v">'+v+'</div>'; }
+  function row(k,v){ return '<span class="k">'+k+':</span> '+v+'\n'; }
+  function tags(arr,cls){ return arr.map(t=>'<span class="tag '+(cls||'')+'">'+t+'</span>').join(''); }
+  function card(role,org,when,ov,items){
+    let h='<div class="card"><span class="when">'+when+'</span>' +
+          '<div class="role">'+role+'</div>' +
+          '<div class="org">'+org+'</div>';
+    if(ov) h+='<div class="ov">'+ov+'</div>';
+    if(items&&items.length){
+      h+='<ul>'+items.map(i=>'<li>'+i+'</li>').join('')+'</ul>';
+    }
+    return h+'</div>';
+  }
+  function escapeHtml(s){ return s.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+  function append(html, cls){
+    const div=document.createElement('div');
+    div.className='block'+(cls?(' '+cls):'');
+    div.innerHTML=html;
+    term.appendChild(div);
+    term.scrollTop=term.scrollHeight;
+    return div;
+  }
+  function echoCommand(raw){
+    append('<span class="cmd-echo">'+PROMPT+'<span class="cmd">'+escapeHtml(raw)+'</span></span>', 'line');
+  }
+
+  /* ---------- run a command ---------- */
+  function run(raw){
+    const trimmed = raw.trim();
+    echoCommand(trimmed || '');
+    if(!trimmed) return;
+    const sp = trimmed.indexOf(' ');
+    let name = (sp<0?trimmed:trimmed.slice(0,sp)).toLowerCase();
+    const args = sp<0?'':trimmed.slice(sp+1);
+    if(ALIAS[name]) name=ALIAS[name];
+    const fn = commands[name];
+    if(!fn){
+      append('<span class="c-red">command not found:</span> '+escapeHtml(name)+
+             '\n<span class="c-dim">type</span> <span class="c-green">help</span> <span class="c-dim">to see what I can do.</span>','line');
+      return;
+    }
+    const out = fn(args);
+    if(out!==null && out!==undefined) append(out,'line');
+  }
+
+  /* ---------- history ---------- */
+  const history=[]; let hi=-1;
+  function submit(){
+    const raw=input.value;
+    if(raw.trim()){ history.push(raw); if(history.length>100)history.shift(); }
+    hi=history.length;
+    input.value='';
+    run(raw);
+  }
+
+  input.addEventListener('keydown', e=>{
+    if(e.key==='Enter'){ e.preventDefault(); submit(); }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); if(hi>0){hi--; input.value=history[hi]||''; moveCaret();} }
+    else if(e.key==='ArrowDown'){ e.preventDefault(); if(hi<history.length-1){hi++; input.value=history[hi]||'';} else {hi=history.length; input.value='';} moveCaret(); }
+    else if(e.key==='Tab'){
+      e.preventDefault();
+      const val=input.value.trim().toLowerCase();
+      if(!val) return;
+      const pool=Object.keys(commands).concat(Object.keys(ALIAS));
+      const m=pool.filter(c=>c.startsWith(val));
+      if(m.length===1) input.value=m[0];
+      else if(m.length>1){ echoCommand(input.value); append(m.join('  '),'line'); }
+    }
+    else if(e.key==='l' && e.ctrlKey){ e.preventDefault(); commands.clear(); }
+  });
+  function moveCaret(){ requestAnimationFrame(()=>{ const n=input.value.length; input.setSelectionRange(n,n); }); }
+
+  /* keep focus on input when clicking the terminal (but allow link clicks/selection) */
+  document.querySelector('.window').addEventListener('mousedown', e=>{
+    if(e.target.tagName==='A') return;
+    if(e.target.closest('.chip')) return;
+    if(window.getSelection && String(window.getSelection())) return;
+  });
+  document.querySelector('.window').addEventListener('click', e=>{
+    if(e.target.tagName==='A'||e.target.closest('.chip')) return;
+    if(window.getSelection && String(window.getSelection())) return;
+    input.focus();
+  });
+
+  /* ---------- chips ---------- */
+  const CHIPS=['help','about','experience','projects','skills','achievements','contact'];
+  CHIPS.forEach(c=>{
+    const b=document.createElement('button');
+    b.className='chip'; b.type='button';
+    b.innerHTML='<span class="k">$</span> '+c;
+    b.addEventListener('click',()=>{ input.value=c; submit(); input.focus(); });
+    chipsEl.appendChild(b);
+  });
+
+  /* ---------- boot sequence ---------- */
+  const boot = [
+    {t:'<span class="c-dim">Booting EmulateAI portfolio shell v1.0 …</span>', d:120},
+    {t:'<span class="c-green">[ ok ]</span> mounting /home/ayush', d:90},
+    {t:'<span class="c-green">[ ok ]</span> loading profile: <span class="c-white">Ayush Mahariya</span>', d:90},
+    {t:'<span class="c-green">[ ok ]</span> initializing agent runtime <span class="c-dim">(LiteLLM · Docker)</span>', d:120},
+    {t:'<span class="c-green">[ ok ]</span> agent online.', d:160}
+  ];
+
+  function typeLine(html, el, done){
+    // reveal html progressively but safely: type visible text, keep tags
+    el.innerHTML = html;
+    done();
+  }
+
+  let bi=0;
+  function runBoot(){
+    if(bi<boot.length){
+      const step=boot[bi++];
+      append(step.t,'line');
+      setTimeout(runBoot, step.d);
+    } else {
+      setTimeout(()=>{
+        append('<span class="banner">'+BANNER+'</span>','line');
+        append(
+          '<span class="c-white glow">Software Engineer</span> <span class="c-dim">@</span> <span class="c-cyan">EmulateAI</span>  '+
+          '<span class="c-dim">·</span>  IIT Kharagpur  <span class="c-dim">·</span>  Full-stack &amp; LLM infra\n\n'+
+          'Welcome. This is an interactive terminal. Type <span class="c-green">help</span> to list commands,\n'+
+          'or <span class="c-green">ask "what do you do?"</span> to talk to the agent.','line');
+        input.focus();
+      }, 220);
+    }
+  }
+
+  runBoot();
+})();
+</script>
+</body>
+</html>
