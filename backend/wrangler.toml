@@ -1,0 +1,14 @@
+name = "ayush-portfolio-agent"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Per-IP rate limiting: max 10 requests per 60 seconds.
+# (No external resource to create — this binding is built in.)
+[[unsafe.bindings]]
+name = "RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+# The OpenAI key is NOT stored here. Set it as a secret:
+#   wrangler secret put OPENAI_API_KEY

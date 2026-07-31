@@ -1,0 +1,6 @@
+Screenshot*.png
+Screenshot*.jpg
+*.local
+node_modules/
+backend/node_modules/
+.dev.vars

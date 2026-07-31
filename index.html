@@ -181,6 +181,10 @@
 
   .hint{color:var(--dim);font-size:12px;}
   .typed::after{content:"▋";color:var(--green);animation:blink 1s steps(1) infinite;margin-left:1px;}
+  .dots-anim{animation:blink 1s steps(1) infinite;color:var(--magenta);}
+  .answer{color:var(--text);}
+  .answer::after{content:"▋";color:var(--green);animation:blink 1s steps(1) infinite;margin-left:1px;}
+  .answer.done::after{content:none;}
 
   @media (max-width:640px){
     body{padding:8px;font-size:13px;}
@@ -228,6 +232,15 @@
     '<span class="prompt-sym">$</span> ';
   ps1El.innerHTML = PROMPT;
 
+  /* ---------- AI agent backend config ----------
+     Deploy backend/ (Cloudflare Worker), then paste its URL here and
+     flip enabled to true. Until then, `ask` uses the offline scripted
+     answers below. The site works either way. */
+  const AGENT = {
+    apiUrl: 'https://ayush-portfolio-agent.ayushagent.workers.dev',
+    enabled: true,   // live AI agent on; falls back to scripted answers if unreachable
+  };
+
   /* ---------- data ---------- */
   const BANNER =
 `  █████╗ ██╗   ██╗██╗   ██╗███████╗██╗  ██╗
@@ -241,6 +254,7 @@
     email:   'ayushmahariya123@gmail.com',
     phone:   '+91-9057341606',
     github:  'https://github.com/Ayush-Mahariya',
+    ridetogether:'https://ridetogether.ayush-mahariya.in',
     linkedin:'https://www.linkedin.com/in/ayush-mahariya-9402bb208',
     codechef:'https://www.codechef.com/users/deadpool_41'
   };
@@ -303,6 +317,13 @@
 
   commands.projects = () =>
     title('~/projects') + '\n' +
+    card('RideTogether — <a href="'+LINKS.ridetogether+'" target="_blank" rel="noopener">live demo</a>','React PWA · Self Project','Jun 2026 — Jul 2026',
+      'A group-ride companion for motorcyclists: shared live map, group navigation, collaborative stops and safety alerts.',
+      ['Streamed live rider positions over <b>Supabase Realtime</b> with durable <b>PostGIS</b> snapshots, throttled to one write per rider every 12s.',
+       'Built turn-by-turn navigation on <b>MapLibre GL JS</b> vector maps with <b>OSRM</b> routing, <b>Nominatim</b> search and Web Speech voice prompts.',
+       'Wrote a server-side safety evaluator in <b>PL/pgSQL</b> on <b>pg_cron</b> — group-centroid fall-behind and stationary detection that tells a stale GPS fix apart from a genuinely stopped rider.',
+       'Delivered <b>Web Push</b> SOS alerts via a <b>Deno</b> edge function signing VAPID, triggered from Postgres through <b>pg_net</b>.',
+       'Enforced all access with <b>row-level security</b> and SECURITY DEFINER RPCs; shipped as an installable PWA, code-splitting the map to cut initial bundle size <b>63%</b>.']) +
     card('Algo++ — <span class="c-dim">algostructure-js</span>','NPM Package · Self Project','Feb 2024 — Mar 2024',
       'An NPM package of 60+ algorithms &amp; data structures for JavaScript.',
       ['Authored <b>60+</b> essential data structures &amp; algorithms, filling a real gap in JS libraries.',
@@ -423,7 +444,9 @@
     {k:['ai','llm','litellm','model','agent'],
      a:'On the AI side: I work with <b>LiteLLM</b> to standardize multi-provider LLM access at EmulateAI, and I built <b>CodeWithAI</b>, a VS Code extension powered by OpenAI. My degree includes a micro-specialization in <b>AI &amp; Applications</b>.'},
     {k:['project','built','build','made'],
-     a:'My favorites: <b>Algo++</b> (60+ DSA NPM package, 100+ downloads), <b>CodeWithAI</b> (OpenAI VS Code extension), and <b>PDFmanipulator</b> (free React PDF toolkit). Type <span class="c-green">projects</span> for details.'},
+     a:'My favorites: <b>RideTogether</b> (real-time group-ride PWA — <a href="'+LINKS.ridetogether+'" target="_blank" rel="noopener">live demo</a>), <b>Algo++</b> (60+ DSA NPM package, 100+ downloads), <b>CodeWithAI</b> (OpenAI VS Code extension), and <b>PDFmanipulator</b> (free React PDF toolkit). Type <span class="c-green">projects</span> for details.'},
+    {k:['ridetogether','ride','motorcycle','bike','realtime','real-time','maps','gps','pwa'],
+     a:'<b>RideTogether</b> is a group-ride companion for motorcyclists — shared live map, group navigation, collaborative stops and safety alerts (SOS, fall-behind detection). Built with <b>React</b>, <b>MapLibre GL JS</b>, <b>OSRM</b> and <b>Supabase</b> (Postgres + PostGIS + Realtime), with a PL/pgSQL safety evaluator on pg_cron and Web Push via a Deno edge function. Try it: <a href="'+LINKS.ridetogether+'" target="_blank" rel="noopener">ridetogether.ayush-mahariya.in</a>'},
     {k:['skill','tech','stack','language','framework'],
      a:'Core stack: <b>JavaScript/TypeScript</b>, <b>React/Next.js</b>, <b>Node/Express</b>, <b>MongoDB</b>, plus <b>LiteLLM</b> &amp; <b>Docker</b>. Strong in C/C++/Python too. Type <span class="c-green">skills</span> for the full list.'},
     {k:['study','education','college','iit','degree','university'],
@@ -491,6 +514,45 @@
     append('<span class="cmd-echo">'+PROMPT+'<span class="cmd">'+escapeHtml(raw)+'</span></span>', 'line');
   }
 
+  /* ---------- live AI agent (backend) ---------- */
+  function typeInto(el, text){
+    return new Promise(resolve=>{
+      let i=0;
+      (function step(){
+        if(i<=text.length){
+          el.textContent = text.slice(0,i++);
+          term.scrollTop = term.scrollHeight;
+          setTimeout(step, 11);
+        } else resolve();
+      })();
+    });
+  }
+  async function liveAsk(args){
+    const q = (args||'').replace(/^["']|["']$/g,'').trim();
+    if(!q){ append('<span class="c-dim">usage:</span> ask "what does Ayush do at EmulateAI?"','line'); return; }
+    const block = append('<span class="c-magenta">agent</span> <span class="c-dim">is thinking</span><span class="dots-anim">…</span>','line');
+    try{
+      const res = await fetch(AGENT.apiUrl.replace(/\/+$/,'') , {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ question: q })
+      });
+      if(!res.ok) throw new Error('http '+res.status);
+      const data = await res.json();
+      const answer = (data.answer||'').trim();
+      if(!answer) throw new Error('empty');
+      block.innerHTML = '<span class="c-magenta">agent</span>\n\n<span class="c-cyan">↳</span> <span class="answer"></span>';
+      const ansEl = block.querySelector('.answer');
+      await typeInto(ansEl, answer);
+      ansEl.classList.add('done');
+    }catch(e){
+      // graceful fallback to the offline scripted knowledge base
+      block.innerHTML = commands.ask(args) +
+        '\n<span class="hint">(agent offline — served a scripted answer)</span>';
+      term.scrollTop = term.scrollHeight;
+    }
+  }
+
   /* ---------- run a command ---------- */
   function run(raw){
     const trimmed = raw.trim();
@@ -500,6 +562,8 @@
     let name = (sp<0?trimmed:trimmed.slice(0,sp)).toLowerCase();
     const args = sp<0?'':trimmed.slice(sp+1);
     if(ALIAS[name]) name=ALIAS[name];
+    // route `ask` to the live AI backend when configured
+    if(name==='ask' && AGENT.enabled && AGENT.apiUrl){ liveAsk(args); return; }
     const fn = commands[name];
     if(!fn){
       append('<span class="c-red">command not found:</span> '+escapeHtml(name)+
