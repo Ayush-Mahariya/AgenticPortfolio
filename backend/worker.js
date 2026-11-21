@@ -139,7 +139,13 @@ export default {
       });
 
       if (!aiRes.ok) {
-        return json({ error: 'AI service error' }, 502, headers);
+        let detail = '';
+        try {
+          const errBody = await aiRes.json();
+          detail = errBody.error?.message || errBody.error?.code || errBody.error?.type || '';
+        } catch { /* non-JSON error */ }
+        console.error('OpenAI error', aiRes.status, detail);
+        return json({ error: 'AI service error', status: aiRes.status, detail }, 502, headers);
       }
       const data = await aiRes.json();
       const answer = (data.choices?.[0]?.message?.content || '').trim();

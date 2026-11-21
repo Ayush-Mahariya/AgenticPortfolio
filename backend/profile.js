@@ -48,6 +48,6 @@ ACTIVITIES:
 CONTACT:
 - Email: ayushmahariya123@gmail.com
 - GitHub: https://github.com/Ayush-Mahariya
-- LinkedIn: https://www.linkedin.com/in/ayush-mahariya-9402bb208
+- LinkedIn: https://www.linkedin.com/in/ayush-mahariya
 - CodeChef: https://www.codechef.com/users/deadpool_41
 `.trim();
